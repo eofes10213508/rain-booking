@@ -18,7 +18,7 @@
     label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
     input, select { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: #111317; color: var(--text); font-size: 15px; }
     button { width: 100%; margin-top: 18px; padding: 14px; border: 0; border-radius: 12px; background: #f3f4f6; color: #0f1114; font-size: 16px; font-weight: 700; cursor: pointer; }
-    .ticket { display: none; margin-top: 18px; padding: 16px; border-radius: 12px; border: 1px dashed #6b7280; background: #111317; }
+    .ticket { display: none; margin-top: 18px; padding: 16px; border-radius: 12px; border: 1px dashed #6b7280; background: #111317; line-height: 1.6; }
     .sub-actions { display: flex; gap: 8px; margin-top: 14px; }
     .sub-actions button { margin-top: 0; background: #262b34; color: var(--text); font-size: 13px; padding: 10px; }
   </style>
@@ -36,10 +36,10 @@
       <div class="bar"><div class="fill" id="seatBar"></div></div>
     </div>
     <form id="bookingForm">
-      <label for="name">성함</label>
-      <input id="name" required placeholder="예: 홍길동" />
-      <label for="phone">연락처</label>
-      <input id="phone" type="tel" required placeholder="010-0000-0000" />
+      <label for="userName">성함</label>
+      <input id="userName" required placeholder="예: 홍길동" />
+      <label for="userPhone">연락처</label>
+      <input id="userPhone" type="tel" required placeholder="010-0000-0000" />
       <label for="count">예매 매수 (1인 최대 4매)</label>
       <select id="count">
         <option value="1">1매</option>
@@ -57,8 +57,14 @@
   <script>
     const TOTAL = 80;
     const KEY = "rain_bookings_v1";
-    const load = () => JSON.parse(localStorage.getItem(KEY) || "[]");
-    const save = (d) => localStorage.setItem(KEY, JSON.stringify(d));
+    const load = () => {
+      try { return JSON.parse(localStorage.getItem(KEY) || "[]"); }
+      catch (e) { return []; }
+    };
+    const save = (d) => {
+      try { localStorage.setItem(KEY, JSON.stringify(d)); }
+      catch (e) {}
+    };
     function render() {
       const list = load();
       const booked = list.reduce((s, x) => s + Number(x.count), 0);
@@ -74,19 +80,24 @@
       const list = load();
       const booked = list.reduce((s, x) => s + Number(x.count), 0);
       const count = Number(document.getElementById("count").value);
+      const userName = document.getElementById("userName").value.trim();
+      const userPhone = document.getElementById("userPhone").value.trim();
+      if (!userName || !userPhone) return alert("성함과 연락처를 입력해 주세요.");
       if (booked + count > TOTAL) return alert("잔여 좌석이 부족합니다.");
       const code = "RN-" + Math.random().toString(36).slice(2, 7).toUpperCase();
-      const entry = { code, name: name.value.trim(), phone: phone.value.trim(), count, at: new Date().toISOString() };
+      const entry = { code, name: userName, phone: userPhone, count, at: new Date().toISOString() };
       list.push(entry);
       save(list);
       render();
       const box = document.getElementById("ticketBox");
       box.style.display = "block";
-      box.innerHTML = `<strong>예매 완료</strong><br>예매번호: ${entry.code}<br>성함: ${entry.name} (${entry.count}매)`;
+      box.innerHTML = `<strong>예매가 완료되었습니다!</strong><br>예매번호: ${entry.code}<br>성함: ${entry.name} (${entry.count}매)<br><span style="color:#9ca3af;font-size:13px;">입장 시 이 화면을 보여주세요.</span>`;
+      box.scrollIntoView({ behavior: "smooth" });
       e.target.reset();
     });
     document.getElementById("exportCsv").addEventListener("click", () => {
       const list = load();
+      if (!list.length) return alert("저장된 예매 내역이 없습니다.");
       const rows = [["예매번호","성함","연락처","매수","일시"], ...list.map(x => [x.code,x.name,x.phone,x.count,x.at])];
       const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
       const a = document.createElement("a");
