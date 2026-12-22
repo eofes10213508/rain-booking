@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAIN — 무료 공연 예매 | 액트 원</title>
+  <style>
+    :root { --bg: #0f1114; --card: #181b20; --text: #f3f4f6; --muted: #9ca3af; --line: #2b303a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; background: var(--bg); color: var(--text); padding: 24px 16px; }
+    .wrap { max-width: 520px; margin: 0 auto; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+    .tag { font-size: 12px; letter-spacing: .16em; color: var(--muted); text-transform: uppercase; }
+    h1 { margin: 6px 0 4px; font-size: 32px; letter-spacing: .08em; }
+    .meta { color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+    .seats { background: #111317; border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 20px; }
+    .bar { height: 8px; background: #262b34; border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .fill { height: 100%; background: #f3f4f6; width: 100%; transition: width .25s; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+    input, select { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: #111317; color: var(--text); font-size: 15px; }
+    button { width: 100%; margin-top: 18px; padding: 14px; border: 0; border-radius: 12px; background: #f3f4f6; color: #0f1114; font-size: 16px; font-weight: 700; cursor: pointer; }
+    .ticket { display: none; margin-top: 18px; padding: 16px; border-radius: 12px; border: 1px dashed #6b7280; background: #111317; }
+    .sub-actions { display: flex; gap: 8px; margin-top: 14px; }
+    .sub-actions button { margin-top: 0; background: #262b34; color: var(--text); font-size: 13px; padding: 10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="tag">Played by Act One · 무료 초대</div>
+    <h1>RAIN</h1>
+    <div class="meta">극본·연출 이승규 · 총 80석 선착순 예매</div>
+    <div class="seats">
+      <div style="display:flex;justify-content:space-between;font-size:14px;">
+        <span>잔여 좌석</span>
+        <strong id="remainText">80 / 80석</strong>
+      </div>
+      <div class="bar"><div class="fill" id="seatBar"></div></div>
+    </div>
+    <form id="bookingForm">
+      <label for="name">성함</label>
+      <input id="name" required placeholder="예: 홍길동" />
+      <label for="phone">연락처</label>
+      <input id="phone" type="tel" required placeholder="010-0000-0000" />
+      <label for="count">예매 매수 (1인 최대 4매)</label>
+      <select id="count">
+        <option value="1">1매</option>
+        <option value="2">2매</option>
+        <option value="3">3매</option>
+        <option value="4">4매</option>
+      </select>
+      <button type="submit">무료 예매하기</button>
+    </form>
+    <div class="ticket" id="ticketBox"></div>
+    <div class="sub-actions">
+      <button type="button" id="exportCsv">명단 CSV 다운로드(이 기기)</button>
+    </div>
+  </div>
+  <script>
+    const TOTAL = 80;
+    const KEY = "rain_bookings_v1";
+    const load = () => JSON.parse(localStorage.getItem(KEY) || "[]");
+    const save = (d) => localStorage.setItem(KEY, JSON.stringify(d));
+    function render() {
+      const list = load();
+      const booked = list.reduce((s, x) => s + Number(x.count), 0);
+      const remain = Math.max(0, TOTAL - booked);
+      document.getElementById("remainText").textContent = `${remain} / ${TOTAL}석`;
+      document.getElementById("seatBar").style.width = `${(remain / TOTAL) * 100}%`;
+      const btn = document.querySelector("#bookingForm button");
+      btn.disabled = remain === 0;
+      btn.textContent = remain === 0 ? "전석 마감" : "무료 예매하기";
+    }
+    document.getElementById("bookingForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const list = load();
+      const booked = list.reduce((s, x) => s + Number(x.count), 0);
+      const count = Number(document.getElementById("count").value);
+      if (booked + count > TOTAL) return alert("잔여 좌석이 부족합니다.");
+      const code = "RN-" + Math.random().toString(36).slice(2, 7).toUpperCase();
+      const entry = { code, name: name.value.trim(), phone: phone.value.trim(), count, at: new Date().toISOString() };
+      list.push(entry);
+      save(list);
+      render();
+      const box = document.getElementById("ticketBox");
+      box.style.display = "block";
+      box.innerHTML = `<strong>예매 완료</strong><br>예매번호: ${entry.code}<br>성함: ${entry.name} (${entry.count}매)`;
+      e.target.reset();
+    });
+    document.getElementById("exportCsv").addEventListener("click", () => {
+      const list = load();
+      const rows = [["예매번호","성함","연락처","매수","일시"], ...list.map(x => [x.code,x.name,x.phone,x.count,x.at])];
+      const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      a.download = "rain_bookings.csv";
+      a.click();
+    });
+    render();
+  </script>
+</body>
+</html>
